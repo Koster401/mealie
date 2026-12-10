@@ -74,6 +74,10 @@ sudo chown 1000:1000 /etc/docker-secrets/mealie/*
 sudo chmod 400 /etc/docker-secrets/mealie/*
 ```
 
+Provision the secrets using the Bitwarden provisioning utility:
+
+oidc-configuration-url example
+
 ```bash
 provision-bw-secret mealie mealie-oidc-configuration-url oidc-configuration-url
 ```
