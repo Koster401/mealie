@@ -12,7 +12,7 @@ Docker Compose deployment of [Mealie](https://github.com/mealie-recipes/mealie),
 - Authentik deployment
 - External Docker network named `proxy`
 - DNS record pointing `mealie.gitmus.dk` to the server
-- Provisioned secrets for PostgreSQL, SMTP, and Authentik
+- Provisioned secrets for PostgreSQL, SMTP, and Authentik using [docker-secrets-manager](https://github.com/Koster401/docker-secrets-manager)
 
 ## Access
 
