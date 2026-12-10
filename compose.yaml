@@ -1,0 +1,148 @@
+
+services:
+  mealie:
+    image: ghcr.io/mealie-recipes/mealie:latest
+    container_name: mealie
+    restart: unless-stopped
+
+    networks:
+      - proxy
+      - mealie_internal
+
+    labels:
+      - "traefik.enable=true"
+      - "traefik.docker.network=proxy"
+
+      # HTTP router - redirect to HTTPS
+      - "traefik.http.routers.mealie.entrypoints=http-external"
+      - "traefik.http.routers.mealie.rule=Host(`mealie.gitmus.dk`)"
+      - "traefik.http.routers.mealie.middlewares=mealie-https-redirect"
+      - "traefik.http.middlewares.mealie-https-redirect.redirectscheme.scheme=https"
+
+      # HTTPS router
+      - "traefik.http.routers.mealie-secure.entrypoints=https-external"
+      - "traefik.http.routers.mealie-secure.rule=Host(`mealie.gitmus.dk`)"
+      - "traefik.http.routers.mealie-secure.tls=true"
+      - "traefik.http.routers.mealie-secure.service=mealie"
+      - "traefik.http.routers.mealie-secure.middlewares=mealie-ratelimit"
+
+      # Rate limiting
+      - "traefik.http.middlewares.mealie-ratelimit.ratelimit.average=6"
+      - "traefik.http.middlewares.mealie-ratelimit.ratelimit.period=1m"
+      - "traefik.http.middlewares.mealie-ratelimit.ratelimit.burst=100"
+
+      # Backend
+      - "traefik.http.services.mealie.loadbalancer.server.port=9000"
+
+    deploy:
+      resources:
+        limits:
+          memory: 1000M
+
+    volumes:
+      - /opt/mealie/data/mealie-data:/app/data/
+
+    secrets:
+      - smtp-password
+      - smtp-user
+      - smtp-host
+      - postgres-user
+      - postgres-password
+      - oidc-configuration-url
+      - oidc-client-id
+      - oidc-client-secret
+      
+
+    environment:
+      ALLOW_SIGNUP: "false"
+      PUID: "1000"
+      PGID: "1000"
+      TZ: "Europe/Copenhagen"
+      BASE_URL: "https://mealie.gitmus.dk"
+
+      # Email
+      SMTP_HOST_FILE: /run/secrets/smtp-host
+      SMTP_PORT: "587"
+      SMTP_FROM_EMAIL: "fakta401@gmail.com"
+      SMTP_USER_FILE: /run/secrets/smtp-user
+      SMTP_PASSWORD_FILE: /run/secrets/smtp-password
+
+      # OpenID Connect
+      OIDC_AUTH_ENABLED: "true"
+      OIDC_PROVIDER_NAME: authentik
+      OIDC_CONFIGURATION_URL_FILE: /run/secrets/oidc-configuration-url
+      OIDC_CLIENT_ID_FILE: /run/secrets/oidc-client-id
+      OIDC_CLIENT_SECRET_FILE: /run/secrets/oidc-client-secret
+      #OIDC_GROUPS_CLAIM: entitlements
+      #OIDC_USER_GROUP: 
+      #OIDC_ADMIN_GROUP: 
+      #OIDC_USER_CLAIM: email
+      #OIDC_SIGNUP_ENABLED: "false"
+      #OIDC_AUTO_REDIRECT: "false"
+      #OIDC_REMEMBER_ME: "true"
+
+      # Database
+      DB_ENGINE: postgres
+      POSTGRES_USER_FILE: /run/secrets/postgres-user
+      POSTGRES_PASSWORD_FILE: /run/secrets/postgres-password
+      POSTGRES_SERVER: postgres
+      POSTGRES_PORT: "5432"
+      POSTGRES_DB: mealie
+
+      # Reverse proxy authentication is separate from OIDC.
+      # Leave disabled unless you configure a trusted auth proxy.
+
+    depends_on:
+      postgres:
+        condition: service_healthy
+
+  postgres:
+    container_name: postgres
+    image: postgres:17
+    restart: unless-stopped
+
+    volumes:
+      - /opt/mealie/data/mealie-pgdata:/var/lib/postgresql/data
+
+    secrets:
+      - postgres-user
+      - postgres-password
+
+    environment:
+      POSTGRES_USER_FILE: /run/secrets/postgres-user
+      POSTGRES_PASSWORD_FILE: /run/secrets/postgres-password
+      POSTGRES_DB: mealie
+      PGUSER: mealie
+
+    healthcheck:
+      test: ["CMD", "pg_isready"]
+      interval: 30s
+      timeout: 20s
+      retries: 3
+
+    networks:
+      - mealie_internal
+
+networks:
+  proxy:
+    external: true
+  mealie_internal:
+    internal: true
+
+secrets:
+  smtp-user:
+    file: /etc/docker-secrets/mealie/smtp-user
+  smtp-host:
+    file: /etc/docker-secrets/mealie/smtp-host
+  smtp-password:
+    file: /etc/docker-secrets/mealie/smtp-password
+  postgres-user:
+    file: /etc/docker-secrets/mealie/postgres-user
+  postgres-password:
+    file: /etc/docker-secrets/mealie/postgres-password
+  oidc-client-secret:
+    file: /etc/docker-secrets/mealie/oidc-client-secret
+  oidc-configuration-url:
+    file: /etc/docker-secrets/mealie/oidc-configuration-url
+  oidc-client-id:
+    file: /etc/docker-secrets/mealie/oidc-client-id

@@ -1,0 +1,27 @@
+# Secrets
+secrets/
+**/secrets/
+.env
+.env.*
+!.env.example
+*.secret
+*.pem
+*.key
+
+# Application data
+config/
+data/
+backups/
+*.db
+*.sqlite
+*.sqlite3
+
+# Runtime
+*.log
+*.pid
+*.sock
+
+# Editor files
+*.swp
+*~
+.DS_Store
